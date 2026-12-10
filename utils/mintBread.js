@@ -1,4 +1,4 @@
-const { createWalletClient, http, isAddress } = require("viem");
+const { createWalletClient, isAddress } = require("viem");
 const { privateKeyToAccount } = require("viem/accounts");
 const { base } = require("viem/chains");
 const path = require("path");
@@ -7,7 +7,8 @@ const { getBreadTable } = require('../database_scripts/getBreadTable');
 const { subtractBreadTable } = require('../database_scripts/subtractBreadTable');
 const { breadContractAbi } = require('./breadContractAbi');
 const { validateAndResolveAddresses, checkAddressesExist } = require('./addressUtils');
-const { basePublicClient } = require('./basePublicClient');
+const { basePublicClient, baseTransport } = require('./basePublicClient');
+const { confirmTransaction } = require('./confirmTransaction');
 const { sendTelegramAlert } = require('./telegramUtils');
 
 // const __dirname = path.dirname(__filename);
@@ -169,8 +170,7 @@ async function mintBread() {
     const baseWalletClient = createWalletClient({
       account,
       chain: base,
-      // transport: http(`https://base-mainnet.g.alchemy.com/v2/${alchemyBaseApiKey}`),
-      transport: http(`https://mainnet.base.org`),
+      transport: baseTransport,
     });
 
     // Get the current nonce for the account to prevent nonce errors
@@ -236,10 +236,7 @@ async function mintBread() {
     
     // Wait for transaction confirmation (5 minute timeout)
     console.log("Waiting for transaction confirmation...");
-    const receipt = await basePublicClient.waitForTransactionReceipt({ 
-      hash: hash,
-      timeout: 300_000 // 5 minutes in milliseconds
-    });
+    const receipt = await confirmTransaction(basePublicClient, hash);
 
     if (receipt.status === 'success') {
       console.log("✅ Batch mint transaction confirmed");
@@ -287,10 +284,7 @@ async function mintBread() {
       });
 
       console.log("Waiting for period completion confirmation...");
-      const completionReceipt = await basePublicClient.waitForTransactionReceipt({ 
-        hash: completionHash,
-        timeout: 300_000 // 5 minutes in milliseconds
-      });
+      const completionReceipt = await confirmTransaction(basePublicClient, completionHash);
 
       if (completionReceipt.status === 'success') {
         console.log("✅ Batch minting period completed. Cooldown reset for next period.");

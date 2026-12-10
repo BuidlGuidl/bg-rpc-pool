@@ -1,4 +1,4 @@
-const { createPublicClient, http } = require("viem");
+const { createPublicClient, http, fallback } = require("viem");
 const { base } = require("viem/chains");
 const path = require("path");
 const dotenv = require("dotenv");
@@ -10,10 +10,16 @@ if (!alchemyBaseApiKey) {
   throw new Error("No Alchemy Base API key found in environment variables");
 }
 
+// Alchemy first; the public endpoint only when Alchemy fails. mainnet.base.org alone is
+// load-balanced across backends at different heights, which broke receipt waits for bread minting.
+const baseTransport = fallback([
+  http(`https://base-mainnet.g.alchemy.com/v2/${alchemyBaseApiKey}`),
+  http(`https://mainnet.base.org`),
+]);
+
 const basePublicClient = createPublicClient({
   chain: base,
-  // transport: http(`https://base-mainnet.g.alchemy.com/v2/${alchemyBaseApiKey}`),
-  transport: http(`https://mainnet.base.org`),
+  transport: baseTransport,
 });
 
-module.exports = { basePublicClient }; 
+module.exports = { basePublicClient, baseTransport };
